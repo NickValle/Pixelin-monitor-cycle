@@ -10,11 +10,10 @@ export default function App() {
     <div className="App">
       <main>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/home" element={<Home />} />
+          <Route path="/" element={<InitPage />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/init" element={<InitPage />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/home" element={<Home />} />
         </Routes>
       </main>
     </div>
