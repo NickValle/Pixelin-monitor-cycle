@@ -8,10 +8,11 @@ export function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Login />} />
-        <Route path="/home" element={<Home />} />
-        <Route path="/init" element={<InitPage />} />
+        <Route path="/" element={<InitPage />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/home" element={<Home />} />
+        
         {/* Rota coringa para páginas não encontradas */}
       </Routes>
     </BrowserRouter>
