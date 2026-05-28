@@ -13,7 +13,6 @@ export function AppRoutes() {
         <Route path="/init" element={<InitPage />} />
         <Route path="/register" element={<Register />} />
         {/* Rota coringa para páginas não encontradas */}
-        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );
