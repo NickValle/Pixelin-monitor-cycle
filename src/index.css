@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  body {
+    font-family: "DM Sans", sans-serif; 
+    color: #383838;
+  }
+}
+
+/* titulos */
+.titulos {
+  font-family: "Press Start 2P", system-ui;
+}
