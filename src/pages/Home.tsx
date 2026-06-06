@@ -3,11 +3,14 @@ import { Cards } from "../components/Cards";
 import { Cards1 } from "../components/Cards1";
 import { CardsWithButton } from "../components/CardsWithButton";
 import { Nav } from "../components/Nav";
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
 import { NavMenu } from "../components/NavMenu";
 
 export default function Home() {
+
+  const [mostrarAviso, setMostrarAviso] = useState(false);
+
   const navigate = useNavigate();
   return (
     <main className="bg-[#FFB5C6] min-h-screen">
