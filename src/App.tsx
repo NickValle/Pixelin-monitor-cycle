@@ -4,6 +4,7 @@ import Login from './pages/Login';
 import InitPage from './pages/InitPage';
 import Register from './pages/Register';
 import Calendar from './pages/Calendar';
+import Questions from './pages/Questions';
 import './App.css';
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/home" element={<Home />} />
           <Route path="/calendar" element={<Calendar onVoltar={() => window.history.back()} />} />
+          <Route path="/questions" element={<Questions />} />
         </Routes>
       </main>
     </div>

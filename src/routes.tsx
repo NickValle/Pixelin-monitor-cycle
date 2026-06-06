@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import InitPage from "./pages/InitPage";
 import Register from "./pages/Register";
 import Calendar from "./pages/Calendar";
+import Questions from "./pages/Questions";
 
 export function AppRoutes() {
   return (
@@ -14,6 +15,7 @@ export function AppRoutes() {
         <Route path="/register" element={<Register />} />
         <Route path="/home" element={<Home />} />
         <Route path="/calendar" element={<Calendar onVoltar={() => window.history.back()} />} />
+        <Route path="/questions" element={<Questions />} />
         
         {/* Rota coringa para páginas não encontradas */}
       </Routes>

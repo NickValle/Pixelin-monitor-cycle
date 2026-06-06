@@ -3,10 +3,12 @@ import { Cards } from "../components/Cards";
 import { Cards1 } from "../components/Cards1";
 import { CardsWithButton } from "../components/CardsWithButton";
 import { Nav } from "../components/Nav";
-import React, { useEffect, useState } from 'react'
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { NavMenu } from "../components/NavMenu";
 
 export default function Home() {
+  const navigate = useNavigate();
   return (
     <main className="bg-[#FFB5C6] min-h-screen">
       <div className="container mx-auto p-8 grid grid-cols-1 gap-8 justify-center items-center">
@@ -18,7 +20,10 @@ export default function Home() {
           <h2 className="titulos text-3xl">MENSTRUACAO</h2>
           <p className="text-lg">XX DIAS EM ATRASO</p>
           <p className="text-lg">X DE DEZEMBRO - PROX MENSTRUACAO</p>
-          <Buttons text="adicionar inicio da menstruacao"  />
+          <Buttons
+            text="adicionar inicio da menstruacao"
+            onClick={() => navigate('/calendar?mode=register')}
+          />
         </div>
         <div className="grid grid-cols-4 gap-6">
           <Cards title="DIA DO CICLO" number={28} icons={[

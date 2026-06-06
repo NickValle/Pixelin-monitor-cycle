@@ -1,10 +1,14 @@
 type Props = {
   text: string;
+  onClick?: () => void;
 };
 
-export function Buttons({ text }: Props) {
+export function Buttons({ text, onClick }: Props) {
   return (
-    <button className="text-white titulos border-3 rounded-full border-black py-2 px-8 bg-[#FF4A7F]">
+    <button
+      onClick={onClick}
+      className="text-white titulos border-3 cursor-pointer rounded-full border-black py-2 px-8 bg-[#FF4A7F]"
+    >
       {text}
     </button>
   );
