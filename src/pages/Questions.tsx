@@ -109,7 +109,6 @@ export default function Questions({ onSaveSucess = () => { } }: QuestionsProps) 
                         <ButtonsPixel
                             type="submit"
                             disabled={carregando}
-                            className=""
                             text={carregando ? 'Salvando...' : 'Salvar Dados'}
                         />
                     </form>

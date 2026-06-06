@@ -2,6 +2,7 @@ type Props = {
   text: string;
   onClick?: () => void;
   type?: "button" | "submit" | "reset";
+  disabled?: boolean;
 };
 
 export function ButtonsPixel({ text, onClick, type = "button" }: Props) {
