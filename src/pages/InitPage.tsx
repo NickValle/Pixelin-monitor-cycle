@@ -17,7 +17,7 @@ export default function InitPage() {
     return (
         <main className="min-h-screen bg-[#FFB5C6] flex items-center justify-center">
             <div className="text-center ">
-                <img src="https://suvbdbxxhxchujhrpgyf.supabase.co/storage/v1/object/public/icons/flor-rosa.svg" alt="Logo" className="w-60 mx-auto" />
+                <img src="https://suvbdbxxhxchujhrpgyf.supabase.co/storage/v1/object/public/icons/flor-rosa.svg" alt="Logo" className="w-20 lg:w-50 mx-auto" />
                 <div className="pt-8 pb-8">
                     <Bubble />
                 </div>

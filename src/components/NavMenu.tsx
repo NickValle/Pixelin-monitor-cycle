@@ -1,26 +1,59 @@
 import { NavLink } from "react-router-dom";
 
-type NavIcons = {
-    iconUrl: string;
-    path: string;
-}
+type NavIcon = {
+  iconUrl: string;
+  path: string;
+  label?: string;
+};
 
 interface NavMenuProps {
-    icons: NavIcons[];
+  icons: NavIcon[];
 }
 
-export function NavMenu ({icons} : NavMenuProps ){
+export function NavMenu({ icons }: NavMenuProps) {
   return (
-    <div className="fixed w-[1472px] bg-white p-8 border-3 rounded-2xl gap-4 grid grid-cols-5 justify-items-center border-black">
-        {icons.map((icon, index) => (
+    <div className="
+      fixed bottom-4 left-1/2 -translate-x-1/2
+      w-[calc(100%-2rem)] max-w-sm
+      md:max-w-md
+      bg-white
+      px-3 py-2
+      rounded-4xl
+      border-2 border-black
+      shadow-[0_4px_0_0_rgba(0,0,0,1)]
+      flex items-center justify-around
+      z-50
+    ">
+      {icons.map((icon, index) => (
         <NavLink
           key={index}
           to={icon.path}
-          className={({ isActive }) => `
-            flex items-center justify-center p-2.5 rounded-2xl transition-all duration-200 active:scale-90
-            ${isActive ? 'bg-pink-50 opacity-100 scale-105' : 'opacity-50 hover:opacity-80 hover:bg-gray-50'}
-          `}>
-          <img src={icon.iconUrl} alt={`icon-${index}`} className="w-16 h-16" />
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-1 px-3 py-2 rounded-2xl transition-all duration-200 active:scale-90 min-w-12
+            ${isActive
+              ? 'bg-[#FFB5C6]'
+              : 'opacity-40 hover:opacity-70 hover:bg-gray-50'
+            }`
+          }
+        >
+          {({ isActive }) => (
+            <>
+              <img
+                src={icon.iconUrl}
+                alt={icon.label ?? `icon-${index}`}
+                className={`object-contain transition-all duration-200 ${
+                  isActive ? 'w-7 h-7 md:w-8 md:h-8' : 'w-6 h-6 md:w-7 md:h-7'
+                }`}
+              />
+              {icon.label && (
+                <span className={`titulos text-[6px] md:text-[7px] leading-none transition-all ${
+                  isActive ? 'text-[#FF4A7F] opacity-100' : 'text-gray-400'
+                }`}>
+                  {icon.label}
+                </span>
+              )}
+            </>
+          )}
         </NavLink>
       ))}
     </div>
