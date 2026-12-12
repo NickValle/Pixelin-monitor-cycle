@@ -1,350 +1,610 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Bell,
+  Check,
+  Clock,
+  Drop,
+  Heartbeat,
+  Pill,
+  Plus,
+  Trash,
+} from "phosphor-react";
+import { AppShell } from "../components/AppShell";
+import {
+  Alert,
+  Field,
+  Modal,
+  PageHeader,
+  PageLoading,
+  PillButton,
+  SectionTitle,
+  Tag,
+  Toggle,
+} from "../components/ui";
+import { usePerfil } from "../lib/usePerfil";
+import { useToast } from "../lib/toast";
+import { chaveLocal, lerJson, salvarJson } from "../lib/storage";
 
-// ── Componentes internos ──────────────────────────────────────────────────────
+type TipoPilula = "continuo" | "pausas";
 
-function Toggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
+interface Pilula {
+  nome: string;
+  tipo: TipoPilula;
+}
+
+interface LembretesSalvos {
+  inicioMenstr: boolean;
+  fimMenstr: boolean;
+  alertaRegistrar: boolean;
+  alertaFertil: boolean;
+  alertaOvulacao: boolean;
+  pilula: Pilula | null;
+  horarios: string[];
+  alertaTomarPilula: boolean;
+  alertaRegistrarPilula: boolean;
+  beberAgua: boolean;
+  comerFrutas: boolean;
+  lembreteCiclo: boolean;
+}
+
+type ChaveBooleana =
+  | "inicioMenstr"
+  | "fimMenstr"
+  | "alertaRegistrar"
+  | "alertaFertil"
+  | "alertaOvulacao"
+  | "alertaTomarPilula"
+  | "alertaRegistrarPilula"
+  | "beberAgua"
+  | "comerFrutas"
+  | "lembreteCiclo";
+
+const PADRAO: LembretesSalvos = {
+  inicioMenstr: true,
+  fimMenstr: true,
+  alertaRegistrar: true,
+  alertaFertil: true,
+  alertaOvulacao: true,
+  pilula: null,
+  horarios: [],
+  alertaTomarPilula: false,
+  alertaRegistrarPilula: false,
+  beberAgua: false,
+  comerFrutas: false,
+  lembreteCiclo: false,
+};
+
+function carregarLembretes(usuarioId: string): LembretesSalvos {
+  const salvos = lerJson<Partial<LembretesSalvos>>(
+    chaveLocal(usuarioId, "lembretes"),
+    {}
+  );
+
+  return {
+    ...PADRAO,
+    ...Object.fromEntries(
+      Object.entries(salvos).filter(([, valor]) => typeof valor === "boolean")
+    ),
+    pilula:
+      salvos.pilula &&
+      typeof salvos.pilula.nome === "string" &&
+      (salvos.pilula.tipo === "continuo" || salvos.pilula.tipo === "pausas")
+        ? salvos.pilula
+        : null,
+    horarios: Array.isArray(salvos.horarios)
+      ? salvos.horarios.filter(
+          (horario) => typeof horario === "string" && /^\d{2}:\d{2}$/.test(horario)
+        )
+      : [],
+  };
+}
+
+function LinhaToggle({
+  titulo,
+  descricao,
+  ativo,
+  onChange,
+}: {
+  titulo: string;
+  descricao: string;
+  ativo: boolean;
+  onChange: (valor: boolean) => void;
+}) {
   return (
-    <div
-      onClick={onToggle}
-      className={`w-11 h-6 rounded-full cursor-pointer relative transition-colors duration-300 shrink-0 ${
-        active ? 'bg-[#FF4A7F]' : 'bg-gray-300'
-      }`}
-    >
-      <div
-        className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${
-          active ? 'right-1' : 'left-1'
-        }`}
-      />
+    <div className="toggle-row">
+      <div>
+        <p className="toggle-row-title">{titulo}</p>
+        <p className="toggle-row-desc">{descricao}</p>
+      </div>
+      <Toggle checked={ativo} onChange={onChange} label={titulo} />
     </div>
   );
 }
 
-function SectionHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="titulos text-[10px] text-black mt-6 mb-2 px-1">{children}</h2>
-  );
-}
+const OPCOES_CICLO: {
+  chave: ChaveBooleana;
+  titulo: string;
+  descricao: string;
+}[] = [
+  {
+    chave: "inicioMenstr",
+    titulo: "Início da menstruação",
+    descricao: "Me lembrar da proximidade da menstruação.",
+  },
+  {
+    chave: "fimMenstr",
+    titulo: "Fim da menstruação",
+    descricao: "Me lembrar de registrar o fim do fluxo.",
+  },
+  {
+    chave: "alertaRegistrar",
+    titulo: "Registrar menstruação",
+    descricao: "Um toque quando o período começar.",
+  },
+  {
+    chave: "alertaFertil",
+    titulo: "Alerta de fertilidade",
+    descricao: "Avisar quando a janela fértil estiver perto.",
+  },
+  {
+    chave: "alertaOvulacao",
+    titulo: "Alerta de ovulação",
+    descricao: "Avisar quando a ovulação estiver perto.",
+  },
+];
 
-function Card({ children }: { children: React.ReactNode }) {
-  return <div className="bg-white rounded-2xl overflow-hidden">{children}</div>;
-}
+const OPCOES_PILULA: {
+  chave: ChaveBooleana;
+  titulo: string;
+  descricao: string;
+}[] = [
+  {
+    chave: "alertaTomarPilula",
+    titulo: "Alerta para tomar pílula",
+    descricao: "Me lembrar no horário escolhido.",
+  },
+  {
+    chave: "alertaRegistrarPilula",
+    titulo: "Alerta para registrar pílula",
+    descricao: "Me lembrar de marcar que tomei.",
+  },
+];
 
-function Divider() {
-  return <div className="h-px bg-gray-100 mx-4" />;
-}
-
-function ToggleRow({
-  title,
-  desc,
-  active,
-  onToggle,
-  last,
-}: {
-  title: string;
-  desc: string;
-  active: boolean;
-  onToggle: () => void;
-  last?: boolean;
-}) {
-  return (
-    <>
-      <div className="flex items-center justify-between px-4 py-4">
-        <div className="flex-1 mr-4">
-          <p className="titulos text-[9px] text-black leading-snug">{title}</p>
-          <p className="text-[10px] text-gray-500 mt-0.5 leading-snug">{desc}</p>
-        </div>
-        <Toggle active={active} onToggle={onToggle} />
-      </div>
-      {!last && <Divider />}
-    </>
-  );
-}
-
-// ── Modal Pílula ──────────────────────────────────────────────────────────────
-
-function PillModal({
+function ModalPilula({
   inicial,
   onClose,
   onSave,
+  onRemove,
 }: {
-  inicial: { nome: string; tipo: 'continuo' | 'pausas' } | null;
+  inicial: Pilula | null;
   onClose: () => void;
-  onSave: (nome: string, tipo: 'continuo' | 'pausas') => void;
+  onSave: (pilula: Pilula) => void;
+  onRemove: () => void;
 }) {
-  const [nome, setNome] = useState(inicial?.nome ?? '');
-  const [tipo, setTipo] = useState<'continuo' | 'pausas' | ''>(inicial?.tipo ?? '');
+  const [nome, setNome] = useState(inicial?.nome ?? "");
+  const [tipo, setTipo] = useState<TipoPilula | "">(inicial?.tipo ?? "");
+  const podeSalvar = nome.trim().length > 0 && tipo !== "";
 
   return (
-    <>
-      {/* Overlay escuro */}
-      <div className="fixed inset-0 bg-black/60 z-40" onClick={onClose} />
-
-      {/* Modal */}
-      <div className="fixed inset-x-5 top-1/2 -translate-y-1/2 z-50 bg-white rounded-3xl p-6 shadow-2xl">
-        <h3 className="titulos text-[11px] text-center text-black mb-6">
-          ADICIONAR PILULA
-        </h3>
-
-        <div className="space-y-5">
-          <div>
-            <label className="titulos text-[8px] text-gray-400 tracking-widest block mb-2">
-              NOME DO ANTICONCEPCIONAL
-            </label>
-            <input
-              type="text"
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              placeholder="Ex: Yasmin, Diane..."
-              className="w-full bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3 text-sm outline-none focus:border-[#FF4A7F] transition-colors"
-            />
-          </div>
-
-          <div>
-            <label className="titulos text-[8px] text-gray-400 tracking-widest block mb-2">
-              TIPO DE USO
-            </label>
-            <div className="flex gap-2 bg-gray-50 border-2 border-gray-100 rounded-xl p-1.5">
-              {(['continuo', 'pausas'] as const).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setTipo(opt)}
-                  className={`flex-1 py-3 rounded-lg titulos text-[8px] transition-all duration-200 ${
-                    tipo === opt
-                      ? 'bg-[#FF4A7F] text-white shadow'
-                      : 'text-gray-400 hover:text-gray-500'
-                  }`}
-                >
-                  {opt === 'continuo' ? 'USO CONTINUO' : 'COM PAUSAS'}
-                </button>
-              ))}
-            </div>
-          </div>
+    <Modal
+      open
+      onClose={onClose}
+      title={inicial ? "Editar pílula" : "Adicionar pílula"}
+      footer={
+        <div className="flex flex-col gap-3">
+          <PillButton
+            block
+            disabled={!podeSalvar}
+            onClick={() => {
+              if (!podeSalvar) return;
+              onSave({ nome: nome.trim(), tipo: tipo as TipoPilula });
+            }}
+            icon={<Check size={18} weight="bold" aria-hidden="true" />}
+          >
+            Salvar
+          </PillButton>
+          <PillButton block variant="secondary" onClick={onClose}>
+            Cancelar
+          </PillButton>
+          {inicial && (
+            <button
+              type="button"
+              className="flex items-center justify-center gap-2 py-2 text-sm font-bold text-[var(--danger-ink)]"
+              onClick={onRemove}
+            >
+              <Trash size={16} weight="bold" aria-hidden="true" />
+              Remover pílula
+            </button>
+          )}
         </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Nome do anticoncepcional">
+          <input
+            className="input"
+            type="text"
+            value={nome}
+            onChange={(evento) => setNome(evento.target.value)}
+            onKeyDown={(evento) => {
+              if (evento.key === "Enter" && podeSalvar) {
+                evento.preventDefault();
+                onSave({ nome: nome.trim(), tipo: tipo as TipoPilula });
+              }
+            }}
+            placeholder="Ex.: Yasmin, Diane..."
+            maxLength={40}
+            aria-label="Nome do anticoncepcional"
+            autoFocus
+          />
+        </Field>
 
-        <button
-          type="button"
-          disabled={!nome.trim() || !tipo}
-          onClick={() => onSave(nome.trim(), tipo as 'continuo' | 'pausas')}
-          className="w-full mt-6 py-3.5 rounded-2xl bg-[#FF4A7F] text-white titulos text-[10px] shadow-[0_4px_0_#cc2d5e] active:shadow-[0_1px_0_#cc2d5e] active:translate-y-1 transition-all disabled:opacity-40"
-        >
-          SALVAR
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full mt-3 py-2 titulos text-[9px] text-gray-400"
-        >
-          CANCELAR
-        </button>
+        <Field label="Tipo de uso">
+          <div className="flex flex-wrap gap-2">
+            <TagToggle
+              ativo={tipo === "continuo"}
+              onClick={() => setTipo("continuo")}
+            >
+              Uso contínuo
+            </TagToggle>
+            <TagToggle
+              ativo={tipo === "pausas"}
+              onClick={() => setTipo("pausas")}
+            >
+              Com pausas
+            </TagToggle>
+          </div>
+        </Field>
+
+        <p className="text-xs leading-relaxed text-[var(--ink-soft)]">
+          O nome e o tipo ficam salvos só neste aparelho. O Pixelin não envia
+          nada para fora.
+        </p>
       </div>
-    </>
+    </Modal>
   );
 }
 
-// ── Página principal ──────────────────────────────────────────────────────────
+function TagToggle({
+  ativo,
+  onClick,
+  children,
+}: {
+  ativo: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="tag-select"
+      aria-pressed={ativo}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
 
-export default function Lembretes() {
-  const navigate = useNavigate();
-
-  // Menstruacao e fertilidade
-  const [inicioMenstr, setInicioMenstr]         = useState(true);
-  const [fimMenstr, setFimMenstr]               = useState(true);
-  const [alertaRegistrar, setAlertaRegistrar]   = useState(true);
-  const [alertaFertil, setAlertaFertil]         = useState(true);
-  const [alertaOvulacao, setAlertaOvulacao]     = useState(true);
-
-  // Medicamento – pílula
-  const [modalAberto, setModalAberto]               = useState(false);
-  const [pilula, setPilula]                         = useState<{ nome: string; tipo: 'continuo' | 'pausas' } | null>(null);
-  const [horarios, setHorarios]                     = useState<string[]>([]);
+function ConteudoLembretes({ usuarioId }: { usuarioId: string }) {
+  const { mostrar } = useToast();
+  const [lembretes, setLembretes] = useState<LembretesSalvos>(() =>
+    carregarLembretes(usuarioId)
+  );
+  const [modalAberto, setModalAberto] = useState(false);
   const [adicionandoHorario, setAdicionandoHorario] = useState(false);
-  const [novoHorario, setNovoHorario]               = useState('08:00');
-  const [alertaTomarPilula, setAlertaTomarPilula]   = useState(false);
-  const [alertaRegistrarPilula, setAlertaRegistrarPilula] = useState(false);
+  const [novoHorario, setNovoHorario] = useState("08:00");
 
-  // Estilo de vida
-  const [beberAgua, setBeberAgua]   = useState(false);
-  const [comerFrutas, setComerFrutas] = useState(false);
+  useEffect(() => {
+    salvarJson(chaveLocal(usuarioId, "lembretes"), lembretes);
+  }, [lembretes, usuarioId]);
 
-  // Notificacao
-  const [lembreteCiclo, setLembreteCiclo] = useState(false);
+  function atualizar(chave: ChaveBooleana, valor: boolean) {
+    setLembretes((atual) => ({ ...atual, [chave]: valor }));
+  }
 
-  const confirmarHorario = () => {
+  function salvarPilula(pilula: Pilula) {
+    setLembretes((atual) => ({ ...atual, pilula }));
+    setModalAberto(false);
+    mostrar("Pílula salva.");
+  }
+
+  function removerPilula() {
+    setLembretes((atual) => ({ ...atual, pilula: null, horarios: [] }));
+    setModalAberto(false);
+    mostrar("Pílula removida.");
+  }
+
+  function adicionarHorario() {
     if (!novoHorario) return;
-    setHorarios((prev) => [...prev, novoHorario]);
+    setLembretes((atual) => ({
+      ...atual,
+      horarios: Array.from(new Set([...atual.horarios, novoHorario])).sort(),
+    }));
     setAdicionandoHorario(false);
-    setNovoHorario('08:00');
-  };
+    setNovoHorario("08:00");
+    mostrar("Horário adicionado.");
+  }
 
-  const removerHorario = (idx: number) =>
-    setHorarios((prev) => prev.filter((_, i) => i !== idx));
+  function removerHorario(horario: string) {
+    setLembretes((atual) => ({
+      ...atual,
+      horarios: atual.horarios.filter((item) => item !== horario),
+    }));
+  }
 
   return (
     <>
-      <main className="bg-[#FFB5C6] min-h-screen">
+      <PageHeader
+        tag="lembretes"
+        title={
+          <>
+            A gente lembra
+            <br />
+            <span className="accent">por você</span>.
+          </>
+        }
+        description="Escolha o que quer acompanhar. Os lembretes ficam salvos neste aparelho."
+      />
 
-        {/* Header */}
-        <div className="flex items-center px-4 pt-10 pb-2">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="w-8 h-8 flex items-center justify-center active:scale-90 transition-transform"
-          >
-            <span className="text-black text-lg">←</span>
-          </button>
-          <h1 className="flex-1 text-center titulos text-sm text-black">Lembretes</h1>
-          <div className="w-8" />
+      <Alert tone="info" title="Notificações do sistema">
+        Ainda não enviamos notificações push. Por enquanto, seus lembretes ficam
+        salvos aqui para você consultar quando quiser.
+      </Alert>
+
+      <section className="section animate-rise delay-1">
+        <SectionTitle>
+          <span className="flex items-center gap-2">
+            <Drop size={18} weight="bold" aria-hidden="true" />
+            Menstruação e fertilidade
+          </span>
+        </SectionTitle>
+        <div className="card">
+          {OPCOES_CICLO.map((opcao, indice) => (
+            <div key={opcao.chave}>
+              <LinhaToggle
+                titulo={opcao.titulo}
+                descricao={opcao.descricao}
+                ativo={lembretes[opcao.chave]}
+                onChange={(valor) => atualizar(opcao.chave, valor)}
+              />
+              {indice < OPCOES_CICLO.length - 1 && (
+                <hr className="row-divider" />
+              )}
+            </div>
+          ))}
         </div>
+      </section>
 
-        {/* Conteúdo */}
-        <div className="px-4 pb-16">
-
-          {/* ── Menstruacao e fertilidade ── */}
-          <SectionHeader>Menstruacao e fertilidade</SectionHeader>
-          <Card>
-            <ToggleRow title="Inicio da menstruacao"           desc="Me lembrar da proximidade da menstruacao"           active={inicioMenstr}    onToggle={() => setInicioMenstr(!inicioMenstr)} />
-            <ToggleRow title="Fim da menstruacao"              desc="Me lembrar de registrar o fim da menstruacao"        active={fimMenstr}       onToggle={() => setFimMenstr(!fimMenstr)} />
-            <ToggleRow title="Alerta pra registrar menstruacao" desc="Me lembrar de registrar o inicio da menstruacao"   active={alertaRegistrar} onToggle={() => setAlertaRegistrar(!alertaRegistrar)} />
-            <ToggleRow title="Alerta de fertilidade"           desc="Me lembrar da proximidade dos dias ferteis"         active={alertaFertil}    onToggle={() => setAlertaFertil(!alertaFertil)} />
-            <ToggleRow title="Alerta de ovulacao"              desc="Me lembrar da proximidade dos dias de ovulacao"     active={alertaOvulacao}  onToggle={() => setAlertaOvulacao(!alertaOvulacao)} last />
-          </Card>
-
-          {/* ── Medicamento ── */}
-          <SectionHeader>Medicamento</SectionHeader>
-          <Card>
-
-            {/* Pílula salva (exibe quando já existe) */}
-            {pilula && (
-              <>
-                <div className="flex items-center justify-between px-4 py-3">
-                  <div>
-                    <p className="titulos text-[9px] text-[#FF4A7F]">{pilula.nome}</p>
-                    <p className="text-[10px] text-gray-400 mt-0.5">
-                      {pilula.tipo === 'continuo' ? 'Uso contínuo' : 'Com pausas'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setModalAberto(true)}
-                    className="titulos text-[8px] text-gray-400 underline"
-                  >
-                    EDITAR
-                  </button>
+      <section className="section animate-rise delay-2">
+        <SectionTitle>
+          <span className="flex items-center gap-2">
+            <Pill size={18} weight="bold" aria-hidden="true" />
+            Medicamento
+          </span>
+        </SectionTitle>
+        <div className="card">
+          {lembretes.pilula ? (
+            <div className="flex items-start justify-between gap-3 pb-3">
+              <div className="flex items-start gap-3">
+                <span
+                  className="icon-circle icon-circle-soft"
+                  aria-hidden="true"
+                >
+                  <Pill size={20} weight="bold" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-[var(--brand-text)]">
+                    {lembretes.pilula.nome}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-soft)]">
+                    {lembretes.pilula.tipo === "continuo"
+                      ? "Uso contínuo"
+                      : "Com pausas"}
+                  </p>
                 </div>
-                <Divider />
-              </>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalAberto(true)}
+                className="inline-flex min-h-11 items-center px-1 text-xs font-bold text-[var(--brand-text)] underline decoration-2 underline-offset-4"
+              >
+                editar
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 pb-3">
+              <span className="icon-circle icon-circle-soft" aria-hidden="true">
+                <Pill size={20} weight="bold" />
+              </span>
+              <div>
+                <p className="text-sm font-bold">Nenhuma pílula cadastrada</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-soft)]">
+                  Cadastre para guardar o nome e os horários.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <PillButton
+            block
+            variant="secondary"
+            size="sm"
+            onClick={() => setModalAberto(true)}
+            icon={<Plus size={16} weight="bold" aria-hidden="true" />}
+          >
+            {lembretes.pilula ? "Alterar pílula" : "Adicionar pílula"}
+          </PillButton>
+
+          <hr className="row-divider my-4" />
+
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[var(--ink-soft)]">
+              Horários
+            </p>
+
+            {lembretes.horarios.length === 0 && !adicionandoHorario && (
+              <p className="mt-2 text-sm text-[var(--ink-soft)]">
+                Nenhum horário cadastrado ainda.
+              </p>
             )}
 
-            {/* Botão Adicionar Pílula */}
-            <button
-              type="button"
-              onClick={() => setModalAberto(true)}
-              className="w-full flex items-center justify-between px-4 py-4 hover:bg-gray-50 active:bg-gray-100 transition-colors"
-            >
-              <p className="titulos text-[9px] text-black">Adicionar Pilula</p>
-              <span className="text-xl text-gray-400 font-light select-none">+</span>
-            </button>
-            <Divider />
-
-            {/* Horários salvos */}
-            {horarios.map((h, i) => (
-              <React.Fragment key={i}>
-                <div className="flex items-center justify-between px-4 py-3.5">
-                  <p className="titulos text-[9px] text-[#FF4A7F]">{h}</p>
-                  <button
-                    type="button"
-                    onClick={() => removerHorario(i)}
-                    className="text-gray-300 text-xl leading-none hover:text-red-400 transition-colors"
-                  >
-                    ×
-                  </button>
-                </div>
-                <Divider />
-              </React.Fragment>
+            {lembretes.horarios.map((horario) => (
+              <div
+                key={horario}
+                className="mt-2 flex items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[var(--cream-line)] bg-[var(--cream-2)] px-4 py-2.5"
+              >
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <Clock size={16} weight="bold" aria-hidden="true" />
+                  {horario}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removerHorario(horario)}
+                  className="grid h-8 w-8 place-items-center rounded-full text-[var(--danger-ink)] hover:bg-[var(--cream)]"
+                  aria-label={`Remover horário ${horario}`}
+                >
+                  <Trash size={15} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
             ))}
 
-            {/* Adicionar horário — transforma em time picker inline */}
             {adicionandoHorario ? (
-              <>
-                <div className="flex items-center justify-between px-4 py-4">
-                  <p className="titulos text-[9px] text-black">Horario da Pilula</p>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="time"
-                      value={novoHorario}
-                      onChange={(e) => setNovoHorario(e.target.value)}
-                      className="titulos text-[#FF4A7F] text-sm bg-transparent outline-none cursor-pointer"
-                      style={{ colorScheme: 'light' }}
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      onClick={confirmarHorario}
-                      className="w-6 h-6 rounded-full bg-[#FF4A7F] text-white text-xs flex items-center justify-center active:scale-90 transition-transform"
-                    >
-                      ✓
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAdicionandoHorario(false)}
-                      className="w-6 h-6 rounded-full bg-gray-200 text-gray-500 text-xs flex items-center justify-center active:scale-90 transition-transform"
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              </>
+              <div className="mt-3 flex items-center gap-2">
+                <input
+                  type="time"
+                  className="input flex-1 min-w-0"
+                  value={novoHorario}
+                  onChange={(evento) => setNovoHorario(evento.target.value)}
+                  aria-label="Novo horário da pílula"
+                  autoFocus
+                />
+                <PillButton
+                  size="sm"
+                  onClick={adicionarHorario}
+                  aria-label="Confirmar horário"
+                >
+                  <Check size={16} weight="bold" aria-hidden="true" />
+                </PillButton>
+                <PillButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setAdicionandoHorario(false)}
+                  aria-label="Cancelar horário"
+                >
+                  <Trash size={16} weight="bold" aria-hidden="true" />
+                </PillButton>
+              </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setAdicionandoHorario(true)}
-                className="w-full flex items-center justify-between px-4 py-4 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                className="mt-3 flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--brand-text)]"
               >
-                <p className="titulos text-[9px] text-black">Adicionar horario da Pilula</p>
-                <span className="text-xl text-gray-400 font-light select-none">+</span>
+                <Plus size={16} weight="bold" aria-hidden="true" />
+                Adicionar horário
               </button>
             )}
-            <Divider />
+          </div>
 
-            <ToggleRow title="Alerta pra tomar pilula"      desc="Me lembrar de tomar a pilula"                    active={alertaTomarPilula}     onToggle={() => setAlertaTomarPilula(!alertaTomarPilula)} />
-            <ToggleRow title="Alerta pra registrar pilula"  desc="Me lembrar de registrar que tomei a pilula"      active={alertaRegistrarPilula} onToggle={() => setAlertaRegistrarPilula(!alertaRegistrarPilula)} last />
-          </Card>
+          <hr className="row-divider my-4" />
 
-          {/* ── Estilo de vida ── */}
-          <SectionHeader>Estilo de vida</SectionHeader>
-          <Card>
-            <ToggleRow title="Beber agua"   desc="Me lembrar de beber agua durante o dia"  active={beberAgua}   onToggle={() => setBeberAgua(!beberAgua)} />
-            <ToggleRow title="Comer frutas" desc="Me lembrar de comer frutas"              active={comerFrutas} onToggle={() => setComerFrutas(!comerFrutas)} last />
-          </Card>
+          {OPCOES_PILULA.map((opcao, indice) => (
+            <div key={opcao.chave}>
+              <LinhaToggle
+                titulo={opcao.titulo}
+                descricao={opcao.descricao}
+                ativo={lembretes[opcao.chave]}
+                onChange={(valor) => atualizar(opcao.chave, valor)}
+              />
+              {indice < OPCOES_PILULA.length - 1 && (
+                <hr className="row-divider" />
+              )}
+            </div>
+          ))}
 
-          {/* ── Notificacao ── */}
-          <SectionHeader>Notificacao</SectionHeader>
-          <Card>
-            <ToggleRow
-              title="Lembrete da fase do ciclo"
-              desc="Receber uma notificacao quando mudar para outra fase do meu ciclo"
-              active={lembreteCiclo}
-              onToggle={() => setLembreteCiclo(!lembreteCiclo)}
-              last
-            />
-          </Card>
-
+          <div className="card-footer">
+            <strong>Como te ajuda:</strong> pílula e horários ficam salvos neste
+            aparelho para você consultar rápido.
+          </div>
         </div>
-      </main>
+      </section>
 
-      {/* Modal pílula (renderizado fora do main para o overlay cobrir tudo) */}
+      <section className="section animate-rise delay-2">
+        <SectionTitle>
+          <span className="flex items-center gap-2">
+            <Heartbeat size={18} weight="bold" aria-hidden="true" />
+            Estilo de vida
+          </span>
+        </SectionTitle>
+        <div className="card">
+          <LinhaToggle
+            titulo="Beber água"
+            descricao="Me lembrar de beber água durante o dia."
+            ativo={lembretes.beberAgua}
+            onChange={(valor) => atualizar("beberAgua", valor)}
+          />
+          <hr className="row-divider" />
+          <LinhaToggle
+            titulo="Comer frutas"
+            descricao="Me lembrar de incluir frutas no dia."
+            ativo={lembretes.comerFrutas}
+            onChange={(valor) => atualizar("comerFrutas", valor)}
+          />
+        </div>
+      </section>
+
+      <section className="section animate-rise delay-3">
+        <SectionTitle>
+          <span className="flex items-center gap-2">
+            <Bell size={18} weight="bold" aria-hidden="true" />
+            Notificação
+          </span>
+        </SectionTitle>
+        <div className="card">
+          <LinhaToggle
+            titulo="Lembrete da fase do ciclo"
+            descricao="Avisar quando mudar para outra fase do seu ciclo."
+            ativo={lembretes.lembreteCiclo}
+            onChange={(valor) => atualizar("lembreteCiclo", valor)}
+          />
+        </div>
+      </section>
+
+      <div className="flex flex-wrap items-center justify-center gap-2 px-2">
+        <Tag tone="lime">salvo neste aparelho</Tag>
+        <span className="text-xs text-[var(--ink-soft)]">
+          Você pode mudar quando quiser.
+        </span>
+      </div>
+
       {modalAberto && (
-        <PillModal
-          inicial={pilula}
+        <ModalPilula
+          key={lembretes.pilula?.nome ?? "nova"}
+          inicial={lembretes.pilula}
           onClose={() => setModalAberto(false)}
-          onSave={(nome, tipo) => {
-            setPilula({ nome, tipo });
-            setModalAberto(false);
-          }}
+          onSave={salvarPilula}
+          onRemove={removerPilula}
         />
       )}
     </>
+  );
+}
+
+export default function Lembretes() {
+  const { usuario, perfil, carregando } = usePerfil();
+
+  if (carregando || !usuario || !perfil) {
+    return (
+      <AppShell>
+        <PageLoading />
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <ConteudoLembretes key={usuario.id} usuarioId={usuario.id} />
+    </AppShell>
   );
 }

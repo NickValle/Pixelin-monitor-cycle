@@ -1,365 +1,509 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '../supabase/supabase';
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarBlank,
+  Check,
+  Drop,
+  Sparkle,
+} from "phosphor-react";
+import { Brand } from "../components/TopBar";
+import {
+  Alert,
+  Chip,
+  Field,
+  PillButton,
+  ProgressBar,
+  Tag,
+  Toggle,
+} from "../components/ui";
+import { useToast } from "../lib/toast";
+import { tocarClique } from "../lib/som";
+import { supabase } from "../supabase/supabase";
+import {
+  diaDaOvulacao,
+  diaDaOvulacaoDoPerfil,
+  formatarISO,
+  parseDataISO,
+  type PerfilCiclo,
+} from "../lib/ciclo";
+import { addDays } from "date-fns";
+import { registrarCiclo } from "../lib/historico";
 
-const STEP_TITLES = ['SOBRE VOCÊ', 'SEU CICLO', 'DETALHES'];
-const STEP_SUBTITLES = [
-  'Vamos começar com algumas informações básicas',
-  'Me conta sobre o seu ciclo menstrual',
-  'Últimos detalhes — todos opcionais!',
+const VOLUMES = [
+  { valor: "leve", rotulo: "Leve" },
+  { valor: "medio", rotulo: "Médio" },
+  { valor: "intenso", rotulo: "Intenso" },
 ];
 
-function StepBar({ current, total }: { current: number; total: number }) {
-  return (
-    <div className="flex gap-2 items-center">
-      {Array.from({ length: total }).map((_, i) => (
-        <div
-          key={i}
-          className={`h-1.5 rounded-full transition-all duration-500 ${
-            i + 1 <= current ? 'bg-[#FF4A7F]' : 'bg-white/50'
-          } ${i + 1 === current ? 'flex-3' : 'flex-1'}`}
-        />
-      ))}
-    </div>
+function calcularOvulacao(ultimaMenstruacao: string, ciclo: number): string {
+  if (!ultimaMenstruacao) return "";
+  const data = addDays(
+    parseDataISO(ultimaMenstruacao),
+    diaDaOvulacao(ciclo) - 1
   );
+  return formatarISO(data);
 }
 
-function FieldLabel({ children, optional }: { children: React.ReactNode; optional?: boolean }) {
-  return (
-    <div className="flex items-center gap-2 mb-2">
-      <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest titulos">
-        {children}
-      </span>
-      {optional && (
-        <span className="text-[9px] bg-pink-50 text-[#FF4A7F] px-2 py-0.5 rounded-full font-medium">
-          opcional
-        </span>
-      )}
-    </div>
-  );
-}
-
-function DateField({
-  label,
-  value,
+function Contador({
+  rotulo,
+  valor,
   onChange,
-  required,
+  minimo,
+  maximo,
+  unidade,
 }: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  required?: boolean;
+  rotulo: string;
+  valor: number;
+  onChange: (valor: number) => void;
+  minimo: number;
+  maximo: number;
+  unidade: string;
 }) {
   return (
-    <div>
-      <FieldLabel>{label}</FieldLabel>
-      <div className="bg-gray-50 border-2 border-gray-100 rounded-2xl px-4 py-4 focus-within:border-[#FF4A7F] transition-colors duration-200">
-        <input
-          type="date"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          required={required}
-          className="w-full bg-transparent text-gray-800 text-base font-semibold outline-none"
-          style={{ colorScheme: 'light' }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function CounterField({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  unit,
-  optional,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  min: number;
-  max: number;
-  unit: string;
-  optional?: boolean;
-}) {
-  return (
-    <div>
-      <FieldLabel optional={optional}>{label}</FieldLabel>
-      <div className="flex items-center gap-4 bg-gray-50 border-2 border-gray-100 rounded-2xl px-4 py-3">
+    <Field label={rotulo}>
+      <div className="flex items-center gap-3 rounded-[18px] border-[1.5px] border-[var(--cream-line)] bg-[var(--cream-2)] px-3 py-2.5">
         <button
           type="button"
-          onClick={() => onChange(Math.max(min, value - 1))}
-          className="w-11 h-11 rounded-full bg-[#FF4A7F] text-white text-2xl font-light flex items-center justify-center shadow active:scale-95 transition-transform select-none"
+          className="icon-btn"
+          onClick={() => onChange(Math.max(minimo, valor - 1))}
+          aria-label={`Diminuir ${rotulo.toLowerCase()}`}
         >
-          −
+          <span className="text-xl font-bold leading-none">−</span>
         </button>
-        <div className="flex-1 text-center">
-          <span className="text-3xl font-bold text-gray-800">{value}</span>
-          <span className="text-sm text-gray-400 ml-2">{unit}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => onChange(Math.min(max, value + 1))}
-          className="w-11 h-11 rounded-full bg-[#FF4A7F] text-white text-2xl font-light flex items-center justify-center shadow active:scale-95 transition-transform select-none"
-        >
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
-
-const VOLUME_OPTIONS = [
-  { value: 'leve', label: 'LEVE' },
-  { value: 'medio', label: 'MÉDIO' },
-  { value: 'intenso', label: 'INTENSO' },
-];
-
-function VolumeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <div>
-      <FieldLabel optional>VOLUME DO FLUXO</FieldLabel>
-      <div className="flex gap-2 bg-gray-50 border-2 border-gray-100 rounded-2xl p-1.5">
-        {VOLUME_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => onChange(value === opt.value ? '' : opt.value)}
-            className={`flex-1 py-3 rounded-xl text-[9px] titulos font-bold transition-all duration-200 ${
-              value === opt.value
-                ? 'bg-[#FF4A7F] text-white shadow-md'
-                : 'text-gray-400 hover:text-gray-500'
-            }`}
+        <div className="flex flex-1 items-baseline justify-center gap-1.5">
+          <span
+            className="display text-[2rem]"
+            aria-live="polite"
           >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Toggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
-  return (
-    <div
-      onClick={onToggle}
-      className={`w-12 h-6 rounded-full cursor-pointer relative transition-colors duration-300 ${
-        active ? 'bg-[#FF4A7F]' : 'bg-gray-200'
-      }`}
-    >
-      <div
-        className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${
-          active ? 'right-1' : 'left-1'
-        }`}
-      />
-    </div>
-  );
-}
-
-function OvulacaoField({
-  value,
-  onChange,
-  autoCalc,
-  onToggleAuto,
-  calculatedDate,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  autoCalc: boolean;
-  onToggleAuto: () => void;
-  calculatedDate: string;
-}) {
-  const formattedCalc = calculatedDate
-    ? new Date(calculatedDate + 'T00:00:00').toLocaleDateString('pt-BR')
-    : null;
-
-  return (
-    <div>
-      <FieldLabel optional>OVULAÇÃO</FieldLabel>
-      <div
-        className={`flex items-center justify-between bg-gray-50 border-2 rounded-2xl px-4 py-4 transition-colors duration-200 ${
-          autoCalc ? 'border-[#FF4A7F]' : 'border-gray-100'
-        }`}
-      >
-        <div>
-          <p className="text-sm font-semibold text-gray-700">Calcular automaticamente</p>
-          {autoCalc && formattedCalc && (
-            <p className="text-xs text-[#FF4A7F] mt-0.5 font-medium">~ {formattedCalc}</p>
-          )}
-          {!autoCalc && (
-            <p className="text-xs text-gray-400 mt-0.5">inserir data manualmente</p>
-          )}
+            {valor}
+          </span>
+          <span className="text-sm font-semibold text-[var(--ink-soft)]">
+            {unidade}
+          </span>
         </div>
-        <Toggle active={autoCalc} onToggle={onToggleAuto} />
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => onChange(Math.min(maximo, valor + 1))}
+          aria-label={`Aumentar ${rotulo.toLowerCase()}`}
+        >
+          <span className="text-xl font-bold leading-none">+</span>
+        </button>
       </div>
-      {!autoCalc && (
-        <div className="mt-2 bg-gray-50 border-2 border-gray-100 rounded-2xl px-4 py-4 focus-within:border-[#FF4A7F] transition-colors duration-200">
-          <input
-            type="date"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full bg-transparent text-gray-800 text-base font-semibold outline-none"
-            style={{ colorScheme: 'light' }}
-          />
-        </div>
-      )}
-    </div>
+    </Field>
   );
-}
-
-function calcularOvulacao(lastPeriod: string, ciclo: number): string {
-  if (!lastPeriod) return '';
-  const date = new Date(lastPeriod + 'T00:00:00');
-  date.setDate(date.getDate() + (ciclo - 14));
-  return date.toISOString().split('T')[0];
 }
 
 export default function Questions() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
+  const { mostrar } = useToast();
+  const [passo, setPasso] = useState(1);
 
-  const [dataUltimaMenstruacao, setDataUltimaMenstruacao] = useState('');
-  const [dataNascimento, setDataNascimento] = useState('');
+  const [ultimaMenstruacao, setUltimaMenstruacao] = useState("");
+  const [nascimento, setNascimento] = useState("");
   const [duracaoCiclo, setDuracaoCiclo] = useState(28);
-  const [volumeFluxo, setVolumeFluxo] = useState('');
-  const [duracaoMenstruacao, setDuracaoMenstruacao] = useState(5);
-  const [dataOvulacao, setDataOvulacao] = useState('');
-  const [autoOvulacao, setAutoOvulacao] = useState(true);
+  const [volumeFluxo, setVolumeFluxo] = useState("");
+  const [duracaoFluxo, setDuracaoFluxo] = useState(5);
+  const [ovulacaoManual, setOvulacaoManual] = useState("");
+  const [ovulacaoAuto, setOvulacaoAuto] = useState(true);
   const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
-  const calculatedOvulacao = calcularOvulacao(dataUltimaMenstruacao, duracaoCiclo);
+  const hoje = formatarISO(new Date());
+  const ovulacaoCalculada = calcularOvulacao(ultimaMenstruacao, duracaoCiclo);
+  const ovulacaoMinima = ultimaMenstruacao
+    ? formatarISO(addDays(parseDataISO(ultimaMenstruacao), 1))
+    : undefined;
+  const ovulacaoMaxima = ultimaMenstruacao
+    ? formatarISO(
+        addDays(parseDataISO(ultimaMenstruacao), duracaoCiclo - 1)
+      )
+    : undefined;
 
-  const handleProximo = () => {
-    if (step === 1 && (!dataUltimaMenstruacao || !dataNascimento)) {
-      alert('Por favor, preencha os campos obrigatórios.');
-      return;
+  useEffect(() => {
+    let ativo = true;
+
+    async function preencherComPerfil() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!ativo) return;
+
+      if (!user) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      const { data } = await supabase
+        .from("perfis_ciclo")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!ativo || !data) return;
+
+      const perfil = data as PerfilCiclo;
+      const ciclo = perfil.duracao_ciclo ?? 28;
+      const ovulacaoManual =
+        diaDaOvulacaoDoPerfil(perfil, ciclo) !== diaDaOvulacao(ciclo);
+
+      setUltimaMenstruacao(perfil.data_ultima_menstruacao ?? "");
+      setNascimento(perfil.data_nascimento ?? "");
+      setDuracaoCiclo(ciclo);
+      setVolumeFluxo(perfil.volume_fluxo ?? "");
+      setDuracaoFluxo(perfil.duracao_fluxo ?? 5);
+      setOvulacaoManual(perfil.data_ovulacao ?? "");
+      setOvulacaoAuto(!ovulacaoManual);
     }
-    setStep((s) => s + 1);
-  };
 
-  const handleVoltar = () => setStep((s) => s - 1);
+    void preencherComPerfil();
 
-  const handleSubmit = async () => {
+    return () => {
+      ativo = false;
+    };
+  }, [navigate]);
+
+  function aplicarUltimaMenstruacao(valor: string) {
+    setUltimaMenstruacao(valor);
+    if (ovulacaoAuto) setOvulacaoManual(calcularOvulacao(valor, duracaoCiclo));
+  }
+
+  function aplicarCiclo(valor: number) {
+    setDuracaoCiclo(valor);
+    if (ovulacaoAuto) {
+      setOvulacaoManual(calcularOvulacao(ultimaMenstruacao, valor));
+    }
+  }
+
+  function irProximo() {
+    setErro(null);
+    if (passo === 1) {
+      if (!ultimaMenstruacao || !nascimento) {
+        setErro("Preencha as duas datas para continuar.");
+        return;
+      }
+      if (ultimaMenstruacao > hoje) {
+        setErro("A última menstruação não pode estar no futuro.");
+        return;
+      }
+      if (nascimento > hoje || nascimento >= ultimaMenstruacao) {
+        setErro("Confira sua data de nascimento: ela precisa ser anterior à última menstruação.");
+        return;
+      }
+    }
+
+    tocarClique();
+    setPasso((atual) => Math.min(3, atual + 1));
+  }
+
+  function voltar() {
+    tocarClique();
+    setErro(null);
+    setPasso((atual) => Math.max(1, atual - 1));
+  }
+
+  async function finalizar(evento: FormEvent) {
+    evento.preventDefault();
+    setErro(null);
     setCarregando(true);
+
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Usuário não autenticado');
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-      const ovulacao = autoOvulacao ? calculatedOvulacao : dataOvulacao;
+      if (!user) {
+        setErro("Sua sessão expirou. Entre novamente para salvar o perfil.");
+        window.setTimeout(() => navigate("/login"), 1200);
+        return;
+      }
 
-      const { error } = await supabase.from('perfis_ciclo').upsert({
+      const ovulacao = ovulacaoAuto ? ovulacaoCalculada : ovulacaoManual;
+
+      const { error } = await supabase.from("perfis_ciclo").upsert({
         id: user.id,
-        data_ultima_menstruacao: dataUltimaMenstruacao,
-        data_nascimento: dataNascimento,
+        data_ultima_menstruacao: ultimaMenstruacao,
+        data_nascimento: nascimento,
         duracao_ciclo: duracaoCiclo,
-        duracao_fluxo: duracaoMenstruacao,
+        duracao_fluxo: duracaoFluxo,
         volume_fluxo: volumeFluxo || null,
         data_ovulacao: ovulacao || null,
         updated_at: new Date().toISOString(),
       });
 
       if (error) throw error;
-      navigate('/home');
-    } catch (err: any) {
-      alert(`Erro ao salvar: ${err.message}`);
-    } finally {
+
+      registrarCiclo(user.id, {
+        inicio: ultimaMenstruacao,
+        fim: null,
+        duracaoCiclo,
+        registradoEm: new Date().toISOString(),
+      });
+
+      mostrar("Perfil criado! Vamos ver seu ciclo.");
+      window.setTimeout(() => navigate("/home"), 500);
+    } catch (error) {
+      const texto =
+        error instanceof Error ? error.message : "Erro desconhecido.";
+      setErro(`Não foi possível salvar: ${texto}`);
       setCarregando(false);
     }
-  };
+  }
+
+  const titulos = [
+    {
+      tag: "onboarding",
+      titulo: (
+        <>
+          Primeiro,
+          <br />
+          <span className="accent">o básico</span>.
+        </>
+      ),
+      desc: "Duas datas para começar a calcular suas previsões.",
+    },
+    {
+      tag: "passo 2 de 3",
+      titulo: (
+        <>
+          Agora,
+          <br />
+          <span className="accent">seu ciclo</span>.
+        </>
+      ),
+      desc: "Se não souber de cabeça, pode deixar no padrão e ajustar depois.",
+    },
+    {
+      tag: "passo 3 de 3",
+      titulo: (
+        <>
+          Quase lá,
+          <br />
+          <span className="accent">detalhes</span>.
+        </>
+      ),
+      desc: "Tudo aqui é opcional — dá para mudar em Configurações.",
+    },
+  ];
+
+  const atual = titulos[passo - 1];
 
   return (
-    <main className="bg-[#FFB5C6] min-h-screen flex flex-col px-5 pt-10 pb-8">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center gap-3 mb-5">
-          {step > 1 && (
-            <button
-              type="button"
-              onClick={handleVoltar}
-              className="w-8 h-8 rounded-full bg-white/60 flex items-center justify-center text-gray-600 text-sm active:scale-95 transition-transform"
-            >
-              ←
-            </button>
+    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col px-5 pt-[calc(18px+env(safe-area-inset-top))] pb-[calc(24px+env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between gap-3">
+        <Brand to="/" />
+        <Tag plain>{passo}/3</Tag>
+      </div>
+
+      <header className="mt-8 flex flex-col gap-3">
+        <Tag>{atual.tag}</Tag>
+        <h1 className="h1">{atual.titulo}</h1>
+        <p className="lead">{atual.desc}</p>
+        <ProgressBar
+          value={(passo / 3) * 100}
+          label={`Passo ${passo} de 3`}
+          className="mt-1"
+        />
+      </header>
+
+      <form onSubmit={finalizar} className="mt-6 flex flex-1 flex-col gap-4">
+        <div className="card flex flex-1 flex-col gap-5 animate-rise">
+          {passo === 1 && (
+            <>
+              <Field
+                label="Último dia de menstruação"
+                hint="O primeiro dia em que a sua última menstruação começou."
+              >
+                <input
+                  type="date"
+                  className="input input-date"
+                  value={ultimaMenstruacao}
+                  max={hoje}
+                  onChange={(evento) =>
+                    aplicarUltimaMenstruacao(evento.target.value)
+                  }
+                  aria-label="Data da última menstruação"
+                  required
+                />
+              </Field>
+
+              <button
+                type="button"
+                onClick={() => aplicarUltimaMenstruacao(hoje)}
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[var(--brand-text)] underline decoration-2 underline-offset-4"
+              >
+                Não lembro a data exata — usar hoje como referência
+              </button>
+
+              <Field label="Data de nascimento" hint="Para acompanhar seu ciclo por idade.">
+                <input
+                  type="date"
+                  className="input input-date"
+                  value={nascimento}
+                  max={hoje}
+                  onChange={(evento) => setNascimento(evento.target.value)}
+                  aria-label="Data de nascimento"
+                  required
+                />
+              </Field>
+
+              <Alert tone="info">
+                O Pixelin usa essas datas para estimar menstruação, janela
+                fértil e ovulação.
+              </Alert>
+            </>
           )}
-          <div className="flex-1">
-            <StepBar current={step} total={3} />
-          </div>
-          <span className="text-xs text-gray-500 font-medium">{step}/3</span>
+
+          {passo === 2 && (
+            <>
+              <Contador
+                rotulo="Duração do ciclo"
+                valor={duracaoCiclo}
+                onChange={aplicarCiclo}
+                minimo={14}
+                maximo={60}
+                unidade="dias"
+              />
+              <p className="text-sm leading-relaxed text-[var(--ink-soft)]">
+                Conte do primeiro dia de uma menstruação até o primeiro dia da
+                próxima. O padrão é 28 dias.
+              </p>
+
+              <Field label="Volume do fluxo" optional>
+                <div className="flex flex-wrap gap-2">
+                  {VOLUMES.map((volume) => (
+                    <Chip
+                      key={volume.valor}
+                      active={volumeFluxo === volume.valor}
+                      onClick={() =>
+                        setVolumeFluxo((atualVolume) =>
+                          atualVolume === volume.valor ? "" : volume.valor
+                        )
+                      }
+                      icon={<Drop size={17} weight="bold" aria-hidden="true" />}
+                    >
+                      {volume.rotulo}
+                    </Chip>
+                  ))}
+                </div>
+              </Field>
+            </>
+          )}
+
+          {passo === 3 && (
+            <>
+              <Contador
+                rotulo="Duração da menstruação"
+                valor={duracaoFluxo}
+                onChange={setDuracaoFluxo}
+                minimo={1}
+                maximo={14}
+                unidade="dias"
+              />
+
+              <div className="card-inner">
+                <div className="toggle-row">
+                  <div>
+                    <p className="toggle-row-title">
+                      Calcular ovulação automaticamente
+                    </p>
+                    <p className="toggle-row-desc">
+                      {ovulacaoAuto
+                        ? ovulacaoCalculada
+                          ? `Estimativa: ${new Date(
+                              `${ovulacaoCalculada}T12:00:00`
+                            ).toLocaleDateString("pt-BR")}`
+                          : "Vamos calcular com base no seu ciclo."
+                        : "Você escolhe a data manualmente."}
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={ovulacaoAuto}
+                    onChange={(valor) => {
+                      setOvulacaoAuto(valor);
+                      if (valor) {
+                        setOvulacaoManual(
+                          calcularOvulacao(ultimaMenstruacao, duracaoCiclo)
+                        );
+                      }
+                    }}
+                    label="Calcular ovulação automaticamente"
+                  />
+                </div>
+              </div>
+
+              {!ovulacaoAuto && (
+                <Field
+                  label="Data da ovulação"
+                  hint="Escolha uma data dentro do ciclo atual, se souber."
+                >
+                  <input
+                    type="date"
+                    className="input input-date"
+                    value={ovulacaoManual}
+                    min={ovulacaoMinima}
+                    max={ovulacaoMaxima}
+                    onChange={(evento) =>
+                      setOvulacaoManual(evento.target.value)
+                    }
+                    aria-label="Data da ovulação"
+                  />
+                </Field>
+              )}
+
+              <Alert tone="info" title="Tudo pronto!">
+                Você pode ajustar ciclo, fluxo e ovulação depois, em
+                Configurações.
+              </Alert>
+            </>
+          )}
+
+          {erro && <Alert tone="danger">{erro}</Alert>}
         </div>
 
-        <p className="titulos text-[11px] text-[#FF4A7F]">{STEP_TITLES[step - 1]}</p>
-        <p className="text-sm text-gray-600 mt-2 font-medium leading-snug">
-          {STEP_SUBTITLES[step - 1]}
+        <div className="mt-1 flex flex-col gap-3">
+          {passo < 3 ? (
+            <PillButton
+              type="button"
+              block
+              onClick={irProximo}
+              icon={<ArrowRight size={18} weight="bold" aria-hidden="true" />}
+            >
+              Próximo
+            </PillButton>
+          ) : (
+            <PillButton
+              type="submit"
+              block
+              disabled={carregando}
+              icon={<Check size={18} weight="bold" aria-hidden="true" />}
+            >
+              {carregando ? "Salvando..." : "Finalizar"}
+            </PillButton>
+          )}
+
+          {passo > 1 && (
+            <PillButton
+              type="button"
+              block
+              variant="secondary"
+              onClick={voltar}
+              icon={<ArrowLeft size={18} weight="bold" aria-hidden="true" />}
+            >
+              Voltar
+            </PillButton>
+          )}
+        </div>
+
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-center text-xs text-[var(--ink-soft)]">
+          <CalendarBlank size={14} weight="bold" aria-hidden="true" />
+          As previsões são estimativas, não diagnóstico.
+          <Sparkle size={12} weight="fill" aria-hidden="true" />
         </p>
-      </div>
-
-      {/* Card */}
-      <div className="bg-white rounded-3xl shadow-xl p-6 flex flex-col gap-6 flex-1">
-        {step === 1 && (
-          <>
-            <DateField
-              label="ÚLTIMO DIA DE MENSTRUAÇÃO"
-              value={dataUltimaMenstruacao}
-              onChange={setDataUltimaMenstruacao}
-              required
-            />
-            <DateField
-              label="DATA DE NASCIMENTO"
-              value={dataNascimento}
-              onChange={setDataNascimento}
-              required
-            />
-          </>
-        )}
-
-        {step === 2 && (
-          <>
-            <CounterField
-              label="DURAÇÃO DO CICLO"
-              value={duracaoCiclo}
-              onChange={setDuracaoCiclo}
-              min={14}
-              max={60}
-              unit="dias"
-              optional
-            />
-            <VolumeField value={volumeFluxo} onChange={setVolumeFluxo} />
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <CounterField
-              label="DURAÇÃO DA MENSTRUAÇÃO"
-              value={duracaoMenstruacao}
-              onChange={setDuracaoMenstruacao}
-              min={1}
-              max={14}
-              unit="dias"
-              optional
-            />
-            <OvulacaoField
-              value={dataOvulacao}
-              onChange={setDataOvulacao}
-              autoCalc={autoOvulacao}
-              onToggleAuto={() => setAutoOvulacao((v) => !v)}
-              calculatedDate={calculatedOvulacao}
-            />
-          </>
-        )}
-      </div>
-
-      {/* Button */}
-      <button
-        type="button"
-        onClick={step < 3 ? handleProximo : handleSubmit}
-        disabled={carregando}
-        className="mt-6 w-full py-4 rounded-2xl bg-[#FF4A7F] text-white titulos text-sm shadow-[0_6px_0_#cc2d5e] active:shadow-[0_2px_0_#cc2d5e] active:translate-y-1 transition-all disabled:opacity-60"
-      >
-        {step < 3 ? 'PRÓXIMO' : carregando ? 'SALVANDO...' : 'FINALIZAR'}
-      </button>
+      </form>
     </main>
   );
 }

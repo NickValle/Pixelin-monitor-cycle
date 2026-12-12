@@ -1,86 +1,212 @@
-import Input from "../components/Input";
-import {useNavigate} from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { Eye, EyeSlash, UserPlus } from "phosphor-react";
+import { AuthLayout } from "../components/AuthLayout";
+import { Alert, Field, PillButton } from "../components/ui";
 import { supabase } from "../supabase/supabase";
-import {useState} from "react";
-import { ButtonsPixel } from "../components/ButtonsPixel";
+import { tocarClique } from "../lib/som";
+
+interface Mensagem {
+  tone: "danger" | "success" | "info";
+  texto: string;
+}
 
 export default function Register() {
-    const navigate = useNavigate();
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [mensagem, setMensagem] = useState("");
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [confirmar, setConfirmar] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null);
+  const [carregando, setCarregando] = useState(false);
 
-    async function cadastrarUsuario(e: React.FormEvent) {
-        e.preventDefault();
-        setMensagem("Cadastrando...");
+  async function cadastrar(evento: FormEvent) {
+    evento.preventDefault();
+    setMensagem(null);
 
-        const {error} = await supabase.auth.signUp({
-            email: email.trim(),
-            password: password,
-        })
-
-        if (error) {
-            const msg = error.message.toLowerCase();
-            if (msg.includes("already registered") || msg.includes("already exists") || msg.includes("email already taken")) {
-                setMensagem("Email já cadastrado! Tente outro email.");
-            } else if (msg.includes("password") && msg.includes("character")) {
-                setMensagem("Senha muito curta! Use pelo menos 6 caracteres.");
-            } else {
-                setMensagem(`Erro: ${error.message}`);
-            }
-        } else {
-            setMensagem("Cadastro deu bom!");
-            setTimeout(() => {
-            navigate("/questions");
-        }, 1000);
-        }
-
-        
+    if (senha.length < 6) {
+      setMensagem({
+        tone: "danger",
+        texto: "Sua senha precisa ter pelo menos 6 caracteres.",
+      });
+      return;
     }
 
-    function irPraLogin() {
-        const som = new Audio("https://suvbdbxxhxchujhrpgyf.supabase.co/storage/v1/object/public/sounds/freesound_crunchpixstudio-button-394464.mp3");
-        som.play();
-        setTimeout(() => {
-            navigate("/login");
-        }, 300);
+    if (senha !== confirmar) {
+      setMensagem({
+        tone: "danger",
+        texto: "As senhas não são iguais. Confira e tente de novo.",
+      });
+      return;
     }
 
-    return (
-        <main className="min-h-screen bg-[#FFB5C6] flex items-center justify-center p-10">
-            <div className="text-center w-full lg:max-w-md">
-                <img src="https://suvbdbxxhxchujhrpgyf.supabase.co/storage/v1/object/public/icons/balao-registro.svg" alt="" className="w-70 md:80 lg:w-100 mx-auto mb-8 lg:mb-20 dynamic-logo" />
-                <div className="p-4 rounded-t-lg flex items-center justify-between border-3 border-black bg-[#FF4A7F] shadow-[10px_10px_0px_0px_rgba(0,0,0,1)] md:shadow-[20px_20px_0px_0px_rgba(0,0,0,1)]">
-                    <span className="titulos text-base md:text-lg text-black">Register</span>
-                    <img src="https://suvbdbxxhxchujhrpgyf.supabase.co/storage/v1/object/public/icons/botoes-win.svg" alt="" className="w-20" />
-                </div>
-                <form onSubmit={cadastrarUsuario} className="bg-white p-6 border-3 rounded-b-lg grid grid-cols-1 gap-6 text-center border-black shadow-[10px_10px_0px_0px_rgba(0,0,0,1)] md:shadow-[20px_20px_0px_0px_rgba(0,0,0,1)]">
-                    <Input 
-                        type="email" 
-                        placeholder="INSIRA SEU EMAIL" 
-                        value={email} 
-                        onChange={(e) => setEmail(e.target.value)} 
-                        required
-                    />
-                    <Input 
-                        type="password" 
-                        placeholder="INSIRA SUA SENHA" 
-                        value={password} 
-                        onChange={(e) => setPassword(e.target.value)} 
-                        required
-                    />
-                    <ButtonsPixel type="submit" text="CADASTRAR"/>
-                </form>
+    setCarregando(true);
 
-                {mensagem && <p className="text-[#FF4A7F] mt-4 text-lg font-semibold">{mensagem}</p>}
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password: senha,
+      options: {
+        emailRedirectTo: `${window.location.origin}/questions`,
+      },
+    });
 
-                <p className="text-white titulos mt-8 text-xs md:text-sm word-break px-2">
-                    CASO JA TENHA UMA CONTA, CLIQUE NO <span className="text-[#FF4A7F] cursor-pointer hover:transition-transform hover:active:scale-95" onClick={irPraLogin}>CORACAO</span> PARA SE LOGAR
-                </p>
-                <img src="https://suvbdbxxhxchujhrpgyf.supabase.co/storage/v1/object/public/icons/coracao-rosa.svg" alt="coracao" onClick={irPraLogin} className="w-12 md:w-16 mt-4 mx-auto cursor-pointer hover:transition-transform hover:active:scale-95" />
+    if (error) {
+      const texto = error.message.toLowerCase();
+      if (
+        texto.includes("already registered") ||
+        texto.includes("already exists") ||
+        texto.includes("email already taken")
+      ) {
+        setMensagem({
+          tone: "danger",
+          texto: "Esse e-mail já tem conta. Tente entrar em vez de cadastrar.",
+        });
+      } else if (texto.includes("password") && texto.includes("character")) {
+        setMensagem({
+          tone: "danger",
+          texto: "Senha muito curta! Use pelo menos 6 caracteres.",
+        });
+      } else {
+        setMensagem({
+          tone: "danger",
+          texto: `Não foi possível cadastrar: ${error.message}`,
+        });
+      }
+      setCarregando(false);
+      return;
+    }
 
-                {mensagem && <p className="text-[#FF4A7F] mt-4 text-sm lg:text-lg font-semibold">{mensagem}</p>}
-            </div>
-        </main>
-    )
+    const jaExiste =
+      data.user?.identities !== undefined &&
+      data.user.identities !== null &&
+      data.user.identities.length === 0;
+
+    if (jaExiste) {
+      setMensagem({
+        tone: "danger",
+        texto: "Esse e-mail já tem conta. Tente entrar em vez de cadastrar.",
+      });
+      setCarregando(false);
+      return;
+    }
+
+    if (data.session) {
+      setMensagem({
+        tone: "success",
+        texto: "Cadastro feito! Agora me conta sobre seu ciclo...",
+      });
+      window.setTimeout(() => navigate("/questions"), 800);
+      return;
+    }
+
+    setMensagem({
+      tone: "success",
+      texto:
+        "Cadastro criado! Confirme seu e-mail. Se o link não abrir seu onboarding, é só entrar para continuar.",
+    });
+    window.setTimeout(() => navigate("/login"), 2400);
+  }
+
+  function irParaLogin() {
+    tocarClique();
+    navigate("/login");
+  }
+
+  return (
+    <AuthLayout
+      tag="primeiro passo"
+      titulo={
+        <>
+          Seu ciclo,
+          <br />
+          <span className="accent">do seu jeito</span>.
+        </>
+      }
+      descricao="Crie sua conta para guardar o perfil do ciclo e começar a ver as previsões."
+      rodape={
+        <p className="text-sm text-[var(--ink-soft)]">
+          Já tem uma conta?{" "}
+          <button
+            type="button"
+            onClick={irParaLogin}
+            className="inline-flex min-h-11 items-center font-bold text-[var(--ink)] underline decoration-2 underline-offset-4"
+          >
+            Entrar
+          </button>
+        </p>
+      }
+    >
+      <form onSubmit={cadastrar} className="flex flex-col gap-4">
+        <Field label="E-mail">
+          <input
+            className="input"
+            type="email"
+            placeholder="voce@exemplo.com"
+            value={email}
+            onChange={(evento) => setEmail(evento.target.value)}
+            autoComplete="email"
+            aria-label="E-mail"
+            required
+          />
+        </Field>
+
+        <Field label="Senha" hint="Mínimo de 6 caracteres.">
+          <div className="relative">
+            <input
+              className="input"
+              type={mostrarSenha ? "text" : "password"}
+              placeholder="crie uma senha"
+              value={senha}
+              onChange={(evento) => setSenha(evento.target.value)}
+              autoComplete="new-password"
+              aria-label="Senha"
+              style={{ paddingRight: 52 }}
+              required
+            />
+            <button
+              type="button"
+              className="absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--cream)]"
+              onClick={() => setMostrarSenha((valor) => !valor)}
+              aria-label={mostrarSenha ? "Ocultar senhas" : "Mostrar senhas"}
+            >
+              {mostrarSenha ? (
+                <EyeSlash size={19} weight="bold" aria-hidden="true" />
+              ) : (
+                <Eye size={19} weight="bold" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </Field>
+
+        <Field label="Confirmar senha">
+          <input
+            className="input"
+            type={mostrarSenha ? "text" : "password"}
+            placeholder="repita a senha"
+            value={confirmar}
+            onChange={(evento) => setConfirmar(evento.target.value)}
+            autoComplete="new-password"
+            aria-label="Confirmar senha"
+            required
+          />
+        </Field>
+
+        {mensagem && <Alert tone={mensagem.tone}>{mensagem.texto}</Alert>}
+
+        <PillButton
+          type="submit"
+          block
+          disabled={carregando}
+          icon={<UserPlus size={18} weight="bold" aria-hidden="true" />}
+        >
+          {carregando ? "Criando conta..." : "Criar conta"}
+        </PillButton>
+      </form>
+
+      <div className="card-footer">
+        <strong>Seus dados:</strong> o perfil do ciclo fica na sua conta. Humor,
+        sintomas e lembretes ficam salvos neste aparelho.
+      </div>
+    </AuthLayout>
+  );
 }

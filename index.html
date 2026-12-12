@@ -1,18 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR" data-theme="rosa" data-mode="light">
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/public/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Press+Start+2P&display=swap"
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Press+Start+2P&display=swap"
     rel="stylesheet">
 
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>pixelin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFB6D3" />
+  <meta name="description" content="Pixelin — seu ciclo menstrual num olhar, com previsões, calendário e registros do seu jeito." />
+  <title>Pixelin — Seu ciclo, num olhar</title>
+
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem("pixelin:preferencias");
+        var prefs = raw ? JSON.parse(raw) : {};
+        var tema = prefs.tema || "rosa";
+        var escuro = prefs.modo === "escuro";
+        var el = document.documentElement;
+        el.dataset.theme = tema;
+        el.dataset.mode = escuro ? "dark" : "light";
+        el.style.colorScheme = escuro ? "dark" : "light";
+      } catch (e) {
+        /* preferências indisponíveis: segue o padrão */
+      }
+    })();
+  </script>
 </head>
 
 <body>
