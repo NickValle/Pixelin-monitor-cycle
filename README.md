@@ -1,106 +1,60 @@
-# Pixelin 🌸
+<!-- markdownlint-disable MD013 MD033 MD041 -->
+<p align="center">
+  <img src="public/favicon.svg" width="88" alt="Pixelin" />
+</p>
 
-App de acompanhamento do ciclo menstrual, ovulação e bem-estar, com um visual "doce-brutalista": cartões creme, contornos grossos, sombras sólidas, pílulas coloridas e padrões geométricos.
+<h1 align="center">Pixelin</h1>
 
-## Funcionalidades
+<p align="center">
+  <strong>Seu ciclo, num olhar.</strong><br />
+  Um app de acompanhamento do ciclo menstrual com cara de joguinho, jeito de conversa e cores que combinam com você.
+</p>
 
-- Cadastro e login com Supabase.
-- Recuperação de senha por e-mail.
-- Onboarding em 3 etapas: última menstruação, data de nascimento, duração do ciclo/fluxo, volume e ovulação (automática ou manual). Se não souber a última data, dá para usar hoje como referência e ajustar depois.
-- Dashboard com dia do ciclo, fase atual, próximas previsões, progresso e alertas.
-- Calendário mensal com menstruação, período fértil, ovulação, previsões e registro de intervalo.
-- Registro diário de humor, fluxo, sintomas e nota, salvo neste aparelho.
-- Lembretes de menstruação, fertilidade, pílula, água e hábitos, com persistência local.
-- Modo parceiro com resumo para copiar ou compartilhar.
-- Insights com médias, duração dos ciclos, regularidade e histórico.
-- Quatro temas de cor (rosa, amarelo, roxo e azul) e modo claro/escuro, salvos neste aparelho.
-- Navegação inferior com ação principal fixa para registrar o dia.
+<p align="center">
+  <a href="docs/screenshots/landing.png"><img src="docs/screenshots/landing.png" width="300" alt="Tela de apresentação do Pixelin" /></a>
+</p>
 
-## Ainda não implementado
+## O que tem no Pixelin
 
-- Notificações push do sistema. Os lembretes existem como preferências salvas no aparelho e a interface deixa isso claro.
+- 🌸 **Previsões do ciclo** — menstruação, período fértil e ovulação calculadas a partir do seu próprio ritmo.
+- 🗓️ **Calendário interativo** — toque em um dia e registre humor, fluxo e sintomas.
+- 💭 **Registro diário** — como você está hoje, do seu jeito, sem julgamento.
+- 🔔 **Lembretes** — pílula, água, hábitos e fases do ciclo salvos no aparelho.
+- 🫶 **Modo parceiro** — um resumo para copiar ou compartilhar quando você quiser.
+- 📊 **Insights** — médias, duração dos ciclos, regularidade e histórico.
+- 🎨 **Do seu jeito** — quatro temas, modo claro e escuro, tudo salvo no aparelho.
 
-## Stack
+## Telas
 
-- Vite + React 19 + TypeScript
-- Tailwind CSS v4 (tokens e componentes em `src/index.css`)
-- Supabase (auth + tabela `perfis_ciclo`)
-- `date-fns`, `phosphor-react` (ícones utilitários) e ícones pixel remotos centralizados em `src/lib/icones.ts`
-- Press Start 2P (títulos/navegação) + DM Sans (corpo)
+|  |  |
+| :---: | :---: |
+| <a href="docs/screenshots/inicio.png"><img src="docs/screenshots/inicio.png" width="260" alt="Tela inicial do Pixelin" /></a><br /><strong>Início</strong><br />Seu dia, sua fase e o que vem a seguir. | <a href="docs/screenshots/calendario.png"><img src="docs/screenshots/calendario.png" width="260" alt="Calendário do Pixelin" /></a><br /><strong>Calendário</strong><br />O mês inteiro num olhar. |
+| <a href="docs/screenshots/registro.png"><img src="docs/screenshots/registro.png" width="260" alt="Registro diário do Pixelin" /></a><br /><strong>Registro diário</strong><br />Humor, fluxo e sintomas em um cantinho só. | <a href="docs/screenshots/saude.png"><img src="docs/screenshots/saude.png" width="260" alt="Tela de saúde do Pixelin" /></a><br /><strong>Saúde</strong><br />As fases do ciclo e cuidados do dia. |
+| <a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="260" alt="Tela de insights do Pixelin" /></a><br /><strong>Insights</strong><br />Padrões, médias e histórico. | <a href="docs/screenshots/personalizacao.png"><img src="docs/screenshots/personalizacao.png" width="260" alt="Personalização de temas do Pixelin" /></a><br /><strong>Do seu jeito</strong><br />Rosa, amarelo, roxo ou azul. |
 
-### Banco no Supabase
+## A identidade
 
-O app espera a tabela `perfis_ciclo` com uma linha por usuário:
+<p align="center">
+  <a href="docs/screenshots/recursos.png"><img src="docs/screenshots/recursos.png" width="320" alt="Cards de recursos do Pixelin" /></a>
+</p>
 
-- `id` (uuid, PK, referência a `auth.users.id`)
-- `data_ultima_menstruacao` (date)
-- `data_nascimento` (date)
-- `duracao_ciclo` (int)
-- `duracao_fluxo` (int)
-- `volume_fluxo` (text, opcional)
-- `data_ovulacao` (date, opcional)
-- `updated_at` (timestamptz)
+Pixelin mistura a delicadeza dos cartões creme com a personalidade da fonte pixel **Press Start 2P**, ícones originais e sombras sólidas de contorno grosso. O resultado é um app que parece um joguinho — mas fala como uma amiga.
 
-Ative RLS com políticas de `select`, `insert` e `update` usando `auth.uid() = id`. O app não registra tentativas de login em uma tabela separada.
+- **Press Start 2P** nos títulos, botões e navegação.
+- **Ícones pixel originais** em toda a interface.
+- **Quatro temas** e modo escuro.
+- **Humor, sintomas, lembretes e histórico** salvos no aparelho.
 
-## Como rodar
+## Por dentro
 
-1. Crie um `.env` na raiz com:
+`Vite` · `React 19` · `TypeScript` · `Tailwind CSS v4` · `Supabase` · `date-fns` · `Press Start 2P` + `DM Sans`
 
-   ```env
-   VITE_SUPABASE_URL=...
-   VITE_SUPABASE_ANON_KEY=...
-   ```
+> Notificações push do sistema são o próximo passo. Os lembretes já ficam salvos no aparelho.
 
-2. Instale as dependências e rode:
+<p align="center">
+  <em>As previsões são estimativas e não substituem orientação médica.</em>
+</p>
 
-   ```bash
-   npm install
-   npm run dev
-   ```
-
-3. Outros comandos:
-
-   ```bash
-   npm run build
-   npm run lint
-   npx tsc --noEmit -p tsconfig.app.json
-   npm run preview
-   ```
-
-### Recuperação de senha no Supabase
-
-Em **Authentication → URL Configuration → Redirect URLs**, adicione as URLs usadas nos ambientes que for usar, por exemplo:
-
-```text
-http://localhost:5173/questions
-http://localhost:5173/redefinir-senha
-https://seu-dominio.com/questions
-https://seu-dominio.com/redefinir-senha
-```
-
-A primeira é usada no link de confirmação de cadastro; a segunda, na recuperação de senha.
-
-### Deploy
-
-- Build: `npm run build`; publique a pasta `dist`.
-- Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no ambiente de deploy.
-- O app usa `BrowserRouter`: o host precisa de fallback de SPA (servir `index.html` em qualquer rota). Exemplo no Netlify:
-
-```toml
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
-```
-
-## Dados e privacidade
-
-- O perfil do ciclo fica na conta Supabase.
-- Humor, sintomas, notas, lembretes e o histórico local de ciclos ficam no `localStorage` do navegador, por usuário.
-- O modo parceiro só copia/compartilha quando você toca no botão. Nada é enviado automaticamente.
-- O app não mantém um log separado de tentativas de login.
-
-## Aviso
-
-O Pixelin é uma ferramenta de apoio ao autoconhecimento. As previsões são estimativas e não substituem orientação médica nem funcionam como método contraceptivo.
+<p align="center">
+  Feito com carinho para quem quer se entender melhor. 🌸
+</p>
