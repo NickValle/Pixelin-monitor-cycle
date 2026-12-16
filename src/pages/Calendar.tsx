@@ -41,6 +41,7 @@ import {
 import { registrarCiclo } from "../lib/historico";
 import { supabase } from "../supabase/supabase";
 import { tocarClique } from "../lib/som";
+import { mensagemErro } from "../lib/erros";
 
 const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
@@ -176,9 +177,7 @@ export default function Calendar() {
       mostrar("Menstruação registrada!");
       window.setTimeout(() => navigate("/home"), 500);
     } catch (erro) {
-      const texto =
-        erro instanceof Error ? erro.message : "Erro desconhecido.";
-      mostrar(`Não foi possível salvar: ${texto}`);
+      mostrar(`Não foi possível salvar: ${mensagemErro(erro)}`);
       setSalvando(false);
     }
   }

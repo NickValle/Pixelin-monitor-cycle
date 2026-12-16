@@ -31,9 +31,12 @@ export default function Login() {
     });
 
     if (error) {
+      const textoErro = error.message.toLowerCase();
       setMensagem({
         tone: "danger",
-        texto: "E-mail ou senha incorretos. Confira e tente de novo.",
+        texto: textoErro.includes("email not confirmed")
+          ? "Confirme seu e-mail antes de entrar. Procure o link na sua caixa de entrada."
+          : "E-mail ou senha incorretos. Confira e tente de novo.",
       });
       setCarregando(false);
       return;

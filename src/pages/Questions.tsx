@@ -30,6 +30,7 @@ import {
 } from "../lib/ciclo";
 import { addDays } from "date-fns";
 import { registrarCiclo } from "../lib/historico";
+import { mensagemErro } from "../lib/erros";
 
 const VOLUMES = [
   { valor: "leve", rotulo: "Leve" },
@@ -246,9 +247,7 @@ export default function Questions() {
       mostrar("Perfil criado! Vamos ver seu ciclo.");
       window.setTimeout(() => navigate("/home"), 500);
     } catch (error) {
-      const texto =
-        error instanceof Error ? error.message : "Erro desconhecido.";
-      setErro(`Não foi possível salvar: ${texto}`);
+      setErro(`Não foi possível salvar: ${mensagemErro(error)}`);
       setCarregando(false);
     }
   }

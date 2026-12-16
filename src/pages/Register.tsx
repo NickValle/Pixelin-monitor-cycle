@@ -76,6 +76,15 @@ export default function Register() {
       return;
     }
 
+    if (data.session) {
+      setMensagem({
+        tone: "success",
+        texto: "Cadastro feito! Agora me conta sobre seu ciclo...",
+      });
+      window.setTimeout(() => navigate("/questions"), 800);
+      return;
+    }
+
     const jaExiste =
       data.user?.identities !== undefined &&
       data.user.identities !== null &&
@@ -87,15 +96,6 @@ export default function Register() {
         texto: "Esse e-mail já tem conta. Tente entrar em vez de cadastrar.",
       });
       setCarregando(false);
-      return;
-    }
-
-    if (data.session) {
-      setMensagem({
-        tone: "success",
-        texto: "Cadastro feito! Agora me conta sobre seu ciclo...",
-      });
-      window.setTimeout(() => navigate("/questions"), 800);
       return;
     }
 
