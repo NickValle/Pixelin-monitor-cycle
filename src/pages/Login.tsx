@@ -2,9 +2,11 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeSlash, SignIn } from "phosphor-react";
 import { AuthLayout } from "../components/AuthLayout";
+import { TurnstileWidget } from "../components/TurnstileWidget";
 import { Alert, Field, PillButton } from "../components/ui";
 import { supabase } from "../supabase/supabase";
 import { tocarClique } from "../lib/som";
+import { CAPTCHA_ATIVO } from "../lib/captcha";
 
 interface Mensagem {
   tone: "danger" | "success" | "info";
@@ -19,25 +21,47 @@ export default function Login() {
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [recuperando, setRecuperando] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaNonce, setCaptchaNonce] = useState(0);
+
+  function resetCaptcha() {
+    setCaptchaToken("");
+    setCaptchaNonce((valor) => valor + 1);
+  }
 
   async function handleLogin(evento: FormEvent) {
     evento.preventDefault();
     setMensagem(null);
+
+    if (CAPTCHA_ATIVO && !captchaToken) {
+      setMensagem({
+        tone: "danger",
+        texto: "Confirme a verificação anti-bot antes de entrar.",
+      });
+      return;
+    }
+
     setCarregando(true);
 
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password: senha,
+      options: {
+        captchaToken: CAPTCHA_ATIVO ? captchaToken : undefined,
+      },
     });
 
     if (error) {
       const textoErro = error.message.toLowerCase();
       setMensagem({
         tone: "danger",
-        texto: textoErro.includes("email not confirmed")
-          ? "Confirme seu e-mail antes de entrar. Procure o link na sua caixa de entrada."
-          : "E-mail ou senha incorretos. Confira e tente de novo.",
+        texto: textoErro.includes("captcha")
+          ? "A verificação anti-bot expirou ou falhou. Tente novamente."
+          : textoErro.includes("email not confirmed")
+            ? "Confirme seu e-mail antes de entrar. Procure o link na sua caixa de entrada."
+            : "E-mail ou senha incorretos. Confira e tente de novo.",
       });
+      resetCaptcha();
       setCarregando(false);
       return;
     }
@@ -51,6 +75,7 @@ export default function Login() {
         tone: "danger",
         texto: "Não foi possível abrir sua conta. Tente de novo.",
       });
+      resetCaptcha();
       setCarregando(false);
       return;
     }
@@ -82,18 +107,32 @@ export default function Login() {
       return;
     }
 
+    if (CAPTCHA_ATIVO && !captchaToken) {
+      setMensagem({
+        tone: "info",
+        texto: "Confirme a verificação anti-bot acima para enviar o link.",
+      });
+      return;
+    }
+
     setRecuperando(true);
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/redefinir-senha`,
+      captchaToken: CAPTCHA_ATIVO ? captchaToken : undefined,
     });
+
+    const captchaFalhou = Boolean(
+      error && error.message.toLowerCase().includes("captcha")
+    );
 
     setMensagem(
       error
         ? {
             tone: "danger",
-            texto:
-              "Não foi possível enviar o link agora. Confira o e-mail e tente de novo.",
+            texto: captchaFalhou
+              ? "A verificação anti-bot expirou ou falhou. Tente novamente."
+              : "Não foi possível enviar o link agora. Confira o e-mail e tente de novo.",
           }
         : {
             tone: "success",
@@ -101,6 +140,7 @@ export default function Login() {
               "Se este e-mail tiver conta, enviamos um link para criar uma nova senha.",
           }
     );
+    resetCaptcha();
     setRecuperando(false);
   }
 
@@ -170,6 +210,8 @@ export default function Login() {
           </div>
         </Field>
 
+        <TurnstileWidget key={captchaNonce} onToken={setCaptchaToken} />
+
         <div className="flex justify-end">
           <button
             type="button"
@@ -188,7 +230,7 @@ export default function Login() {
         <PillButton
           type="submit"
           block
-          disabled={carregando}
+          disabled={carregando || (CAPTCHA_ATIVO && !captchaToken)}
           icon={<SignIn size={18} weight="bold" aria-hidden="true" />}
         >
           {carregando ? "Entrando..." : "Entrar"}

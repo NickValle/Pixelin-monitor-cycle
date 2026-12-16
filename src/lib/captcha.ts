@@ -1,0 +1,5 @@
+export const TURNSTILE_SITE_KEY = String(
+  import.meta.env.VITE_TURNSTILE_SITE_KEY ?? ""
+).trim();
+
+export const CAPTCHA_ATIVO = Boolean(TURNSTILE_SITE_KEY);

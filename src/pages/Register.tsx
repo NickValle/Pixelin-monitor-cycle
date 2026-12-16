@@ -2,9 +2,11 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeSlash, UserPlus } from "phosphor-react";
 import { AuthLayout } from "../components/AuthLayout";
+import { TurnstileWidget } from "../components/TurnstileWidget";
 import { Alert, Field, PillButton } from "../components/ui";
 import { supabase } from "../supabase/supabase";
 import { tocarClique } from "../lib/som";
+import { CAPTCHA_ATIVO } from "../lib/captcha";
 
 interface Mensagem {
   tone: "danger" | "success" | "info";
@@ -19,10 +21,25 @@ export default function Register() {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaNonce, setCaptchaNonce] = useState(0);
+
+  function resetCaptcha() {
+    setCaptchaToken("");
+    setCaptchaNonce((valor) => valor + 1);
+  }
 
   async function cadastrar(evento: FormEvent) {
     evento.preventDefault();
     setMensagem(null);
+
+    if (CAPTCHA_ATIVO && !captchaToken) {
+      setMensagem({
+        tone: "danger",
+        texto: "Confirme a verificação anti-bot antes de continuar.",
+      });
+      return;
+    }
 
     if (senha.length < 6) {
       setMensagem({
@@ -47,6 +64,7 @@ export default function Register() {
       password: senha,
       options: {
         emailRedirectTo: `${window.location.origin}/questions`,
+        captchaToken: CAPTCHA_ATIVO ? captchaToken : undefined,
       },
     });
 
@@ -61,6 +79,11 @@ export default function Register() {
           tone: "danger",
           texto: "Esse e-mail já tem conta. Tente entrar em vez de cadastrar.",
         });
+      } else if (texto.includes("captcha")) {
+        setMensagem({
+          tone: "danger",
+          texto: "A verificação anti-bot expirou ou falhou. Tente novamente.",
+        });
       } else if (texto.includes("password") && texto.includes("character")) {
         setMensagem({
           tone: "danger",
@@ -72,6 +95,7 @@ export default function Register() {
           texto: `Não foi possível cadastrar: ${error.message}`,
         });
       }
+      resetCaptcha();
       setCarregando(false);
       return;
     }
@@ -95,6 +119,7 @@ export default function Register() {
         tone: "danger",
         texto: "Esse e-mail já tem conta. Tente entrar em vez de cadastrar.",
       });
+      resetCaptcha();
       setCarregando(false);
       return;
     }
@@ -191,12 +216,14 @@ export default function Register() {
           />
         </Field>
 
+        <TurnstileWidget key={captchaNonce} onToken={setCaptchaToken} />
+
         {mensagem && <Alert tone={mensagem.tone}>{mensagem.texto}</Alert>}
 
         <PillButton
           type="submit"
           block
-          disabled={carregando}
+          disabled={carregando || (CAPTCHA_ATIVO && !captchaToken)}
           icon={<UserPlus size={18} weight="bold" aria-hidden="true" />}
         >
           {carregando ? "Criando conta..." : "Criar conta"}
